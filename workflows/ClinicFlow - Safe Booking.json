@@ -51,6 +51,10 @@
             {
               "fieldId": "status",
               "fieldValue": "PROCESSING"
+            },
+            {
+              "fieldId": "patient_name",
+              "fieldValue": "={{ $json.patient_name }}"
             }
           ]
         }
@@ -139,7 +143,8 @@
           "id": "5AxTE9iE8ME7iaxP",
           "name": "Supabase account"
         }
-      }
+      },
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
@@ -170,7 +175,8 @@
           "id": "5AxTE9iE8ME7iaxP",
           "name": "Supabase account"
         }
-      }
+      },
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
@@ -202,7 +208,7 @@
       "typeVersion": 3.5,
       "position": [
         736,
-        -224
+        -240
       ],
       "id": "fe2a2ccf-1f00-47b0-805a-dc46e3070849",
       "name": "Booking Success Response"
@@ -353,9 +359,10 @@
   "active": false,
   "settings": {
     "executionOrder": "v1",
-    "binaryMode": "separate"
+    "binaryMode": "separate",
+    "availableInMCP": true
   },
-  "versionId": "ec2b5918-33ba-4657-9c1a-97e72dd9b836",
+  "versionId": "06cdd1bb-2d6f-457a-bf5f-091b968bb891",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "f535021acabf72717c4e89197a7c30f5ca08ba9be0130ae8eb3d64342fa0938e"
