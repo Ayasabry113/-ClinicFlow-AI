@@ -1,42 +1,97 @@
 # ClinicFlow AI 🏥
 
-**AI-Powered Clinic Appointment Booking & Management System**
+### AI-Powered Clinic Appointment Booking & Management System
 
-ClinicFlow AI is an automated clinic appointment management system built with **n8n**. Patients interact with an AI-powered Telegram bot to request appointments, check availability, cancel or reschedule their own bookings, and receive reminders. An authorized administrator can view and manage clinic appointments.
+ClinicFlow AI is an AI-powered clinic appointment booking and management system built using **n8n, Telegram, Google Sheets, Google Calendar, and Supabase**.
 
-## Project Overview
+The system allows patients to interact with an AI assistant through Telegram to check appointment availability, book appointments, view their bookings, cancel or reschedule their own appointments, and receive automated reminders.
 
-The workflow connects Telegram, an AI Agent, Google Sheets, and Google Calendar to automate the clinic's appointment process.
+It also provides a separate administrator workflow for managing clinic appointments.
 
-- **Telegram** is the patient and administrator communication channel.
-- **n8n** routes messages and coordinates the automation.
-- **AI Agent** interprets natural-language patient requests.
-- **Google Sheets** stores the doctor's working schedule.
-- **Google Calendar** stores booked appointments and is used to check availability.
+## 🚀 Key Features
 
-## Features
+### 1. AI-Powered Patient Assistant
+- Understands natural-language messages in Arabic and English.
+- Checks the doctor's official working schedule.
+- Calculates available appointment slots.
+- Books appointments after explicit patient confirmation.
+- Allows patients to view their own appointments.
+- Supports patient cancellation and rescheduling with ownership verification.
 
-### Patient features
-- Request an appointment using natural language.
-- Check appointment availability against the doctor's schedule and existing bookings.
-- Cancel only appointments associated with the patient's Telegram Chat ID.
-- Request to reschedule an existing appointment, subject to ownership verification and the workflow's confirmation process.
-- Receive booking responses and appointment reminders through Telegram.
+### 2. Secure Appointment Booking
+ClinicFlow AI uses a dedicated n8n sub-workflow called **ClinicFlow - Safe Booking**.
 
-### Administrator features
-- Verify administrator identity before processing admin commands.
+The booking process:
+1. The AI Agent checks appointment availability.
+2. The patient explicitly confirms the selected slot.
+3. The main workflow calls the secure booking sub-workflow.
+4. Supabase creates a unique booking lock for the requested slot.
+5. Google Calendar creates the appointment event.
+6. Supabase updates the lock status to `BOOKED`.
+7. The result is returned to the main workflow.
+
+### 3. Concurrent Booking Protection
+The system uses **Supabase database constraints** to prevent two patients from successfully claiming the same appointment slot simultaneously.
+
+- Each appointment slot has a unique `slot_start`.
+- A unique database constraint prevents duplicate locks.
+- Only the request that successfully creates the lock proceeds to Google Calendar event creation.
+- A failed booking attempt is not reported as a successful appointment.
+
+This protects against simultaneous booking attempts that may pass the initial calendar availability check.
+
+### 4. Appointment Management
+- Check existing appointments.
+- Cancel only appointments owned by the requesting patient.
+- Reschedule appointments after ownership verification.
+- Use Telegram Chat ID as the primary patient ownership identifier.
+
+### 5. Administrator Workflow
+- Separate administrator command handling.
+- Administrator identity verification.
 - View upcoming appointments.
 - Cancel appointments.
-- Automatically notify the affected patient after an administrator cancellation.
+- Notify the affected patient after successful administrator cancellation.
 
-### Automation
-- Send an appointment reminder approximately 24 hours before the appointment.
-- Record sent reminders in a Google Sheets reminder log to help prevent duplicate reminders.
-- Use Google Calendar as the booking calendar and Google Sheets as the schedule source.
+### 6. Automated Reminders
+- Scheduled appointment reminder checks.
+- Telegram reminder notifications.
+- Reminder logging to help prevent duplicate messages.
 
-## Doctor Schedule Configuration
+## 🛠️ Technology Stack
 
-The current example configuration is:
+| Technology | Purpose |
+|---|---|
+| n8n | Workflow automation and orchestration |
+| AI Agent / LLM | Natural-language understanding and decision-making |
+| Telegram Bot API | Patient and administrator communication |
+| Google Sheets | Doctor's official working schedule |
+| Google Calendar | Booked appointment storage and availability checks |
+| Supabase | Booking locks and concurrent booking protection |
+
+## 🏗️ System Architecture
+
+The system consists of a main workflow and a dedicated secure-booking sub-workflow.
+
+**Main Workflow:**
+1. Telegram Trigger receives patient messages.
+2. n8n routes messages to the AI Agent.
+3. The AI Agent retrieves schedule information from Google Sheets.
+4. Existing appointments are checked using Google Calendar.
+5. After explicit patient confirmation, the AI Agent invokes the secure booking sub-workflow.
+
+**Secure Booking Sub-workflow:**
+1. Receive the confirmed appointment details.
+2. Create a unique booking lock in Supabase.
+3. Create the appointment event in Google Calendar.
+4. Update the Supabase lock status to `BOOKED`.
+5. Return the booking result to the main workflow.
+
+**Other workflow branches** handle patient appointment management, administrator operations, and scheduled reminders.
+
+## 🗓️ Doctor Schedule Configuration
+
+The current example configuration:
 
 | Setting | Value |
 |---|---|
@@ -46,68 +101,70 @@ The current example configuration is:
 | Time zone | Africa/Cairo |
 | Day off | Friday |
 
-Update these values in your own Google Sheet if you use a different clinic schedule.
+Google Sheets is the source of truth for the doctor's working schedule.
 
-## Architecture
-
-1. A patient sends a message to the Telegram bot.
-2. Telegram Trigger passes the message and the sender's Telegram Chat ID to n8n.
-3. n8n routes patient messages to the AI Agent and administrator commands through an authorization check.
-4. The AI Agent uses the schedule in Google Sheets and booked events in Google Calendar to handle appointment requests.
-5. Before a patient cancellation or rescheduling is performed, the workflow must verify that the Telegram Chat ID belongs to the appointment.
-6. Telegram sends the appropriate response or notification.
-7. A scheduled branch checks upcoming appointments, consults the reminder log, and sends eligible reminders.
-
-## Repository Structure
+## 📁 Repository Structure
 
 ```text
 ClinicFlow-AI/
+│
 ├── README.md
+├── features.md
 ├── .gitignore
+│
 ├── workflow/
-│   └── clinicflow-workflow.json
+│   ├── clinicflow-workflow.json
+│   └── clinicflow-safe-booking.json
+│
 ├── screenshots/
 │   ├── workflow-overview.png
+│   ├── safe-booking-workflow.png
 │   ├── booking-demo.png
 │   ├── cancellation-demo.png
 │   └── reminder-demo.png
-└
-├── system-architecture.png
-
+│
+└── system-architecture.png
 ```
 
-The folders and screenshot names above are suggested. Include only files that you have actually created.
+Only include workflow exports and screenshots after they have actually been created and reviewed.
 
-## Setup
+## ⚙️ Setup
 
-1. Export the n8n workflow as a JSON file and place it in the `workflow/` folder.
-2. Import the workflow into your n8n instance.
-3. Configure your own Telegram Bot credentials.
-4. Connect your Google Sheets and Google Calendar credentials.
-5. Select the correct schedule spreadsheet and appointment calendar.
-6. Configure the AI model and memory connection.
-7. Set the authorized administrator's Telegram Chat ID in the authorization condition.
-8. Review all node expressions and timezone settings.
-9. Test booking, availability checking, patient ownership checks, administrator cancellation, patient notifications, and reminders using test data.
+1. Export the main n8n workflow as JSON.
+2. Export the `ClinicFlow - Safe Booking` sub-workflow separately.
+3. Import the workflows into your n8n instance.
+4. Configure your Telegram Bot credentials.
+5. Connect Google Sheets and configure the doctor's schedule.
+6. Connect Google Calendar.
+7. Configure Supabase credentials.
+8. Create the `booking_locks` table and its unique constraint on `slot_start`.
+9. Configure the AI model and memory connection.
+10. Configure administrator authorization in the Admin Workflow.
+11. Review node expressions, workflow connections, and timezone settings.
+12. Test successful bookings, simultaneous booking attempts, cancellations, rescheduling, and reminders using test data.
 
-## Security & Privacy
+## 🔐 Security & Privacy
 
-- **Never commit API tokens, bot tokens, OAuth credentials, private keys, or `.env` files.**
-- Do not publish real patient names, phone numbers, email addresses, Telegram Chat IDs, calendar event IDs, or private appointment details.
-- Review the exported workflow JSON before publishing. Remove credential data and replace private IDs or account-specific values with placeholders.
+- Never commit API tokens, bot tokens, OAuth credentials, private keys, or `.env` files.
+- Never publish real patient information or private appointment details.
+- Remove credential data and private account-specific identifiers from exported workflow JSON.
 - Configure credentials inside your own n8n instance.
-- Patient cancellation and rescheduling must be protected by workflow-level ownership checks. A system prompt alone is not an authorization mechanism.
+- Verify appointment ownership at the workflow level before cancellation or rescheduling.
+- Use database constraints for concurrent booking protection rather than relying only on AI instructions.
 
-## Screenshots
+## 🔄 Future Improvements
 
-Add screenshots of your actual n8n workflow and Telegram bot interactions to the `screenshots/` folder. Use dummy patient data and hide sensitive information.
+- Release or update booking locks after successful cancellation and rescheduling.
+- Safely recover stale `PROCESSING` locks.
+- Improve booking failure recovery and monitoring.
+- Add more comprehensive automated concurrency tests.
 
-## Author
+## 👩‍💻 Author
 
-**Aya Sabry**
+Aya Sabry
 
 AI / Machine Learning & Automation Enthusiast
 
 ---
 
-*This repository is a portfolio project. The person deploying it is responsible for configuring credentials, validating authorization paths, and testing the workflow in their own environment.*
+This repository is a portfolio project. Anyone deploying the system is responsible for configuring credentials, validating authorization, and testing all workflows in their own environment.
