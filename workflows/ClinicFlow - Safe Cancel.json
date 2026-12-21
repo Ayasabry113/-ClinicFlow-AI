@@ -1,0 +1,348 @@
+{
+  "name": "ClinicFlow - Safe Cancel",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "event_id"
+            },
+            {
+              "name": "telegram_chat_id"
+            }
+          ]
+        }
+      },
+      "id": "f822d26c-fadb-4c49-baf2-31659503dc86",
+      "name": "Execute Workflow Trigger",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "calendar": {
+          "__rl": true,
+          "value": "1956753277433b7ec958931f7f9fefb6bf6c953b89cbf19e1305779c20c0de3f@group.calendar.google.com",
+          "mode": "list",
+          "cachedResultName": "Dr. Ahmed – Clinic Appointments"
+        },
+        "eventId": "={{ $json.event_id }}",
+        "options": {}
+      },
+      "id": "8132893c-901e-422e-878b-a8d4b21a23bb",
+      "name": "Get Event",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.4,
+      "position": [
+        224,
+        96
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "USClAUFIrnZ8Gpqu",
+          "name": "Google Calendar account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c-1-0",
+              "name": "event_id",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "c-1-1",
+              "name": "start",
+              "value": "={{ $json.start?.dateTime }}",
+              "type": "string"
+            },
+            {
+              "id": "c-1-2",
+              "name": "end",
+              "value": "={{ $json.end?.dateTime }}",
+              "type": "string"
+            },
+            {
+              "id": "c-1-3",
+              "name": "reason",
+              "value": "={{ (!$json.id || $json.status === 'cancelled') ? 'not_found' : (($json.description || '').match(/Telegram Chat ID:\\s*(-?\\d+)/)?.[1] !== String($('Execute Workflow Trigger').first().json.telegram_chat_id) ? 'not_owner' : (new Date($json.start.dateTime) < new Date() ? 'past_appointment' : 'ok')) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "36710da1-ce4b-4872-86c0-1ab3b1f985b9",
+      "name": "Check Appointment",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        448,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "if-1",
+              "leftValue": "={{ $json.reason }}",
+              "rightValue": "ok",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d5b7e8ae-3624-4197-8596-7c5431d45d16",
+      "name": "Is Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        656,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "delete",
+        "calendar": {
+          "__rl": true,
+          "value": "1956753277433b7ec958931f7f9fefb6bf6c953b89cbf19e1305779c20c0de3f@group.calendar.google.com",
+          "mode": "list",
+          "cachedResultName": "Dr. Ahmed – Clinic Appointments"
+        },
+        "eventId": "={{ $('Check Appointment').first().json.event_id }}",
+        "options": {}
+      },
+      "id": "50ee444f-ed0f-453e-91a7-2883af518414",
+      "name": "Delete Calendar Event",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.4,
+      "position": [
+        880,
+        0
+      ],
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "USClAUFIrnZ8Gpqu",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "operation": "delete",
+        "projectRef": "shbuhrwkltjkcrqhwxgh",
+        "tableId": "booking_locks",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "slot_start",
+              "condition": "eq",
+              "keyValue": "={{ $('Check Appointment').first().json.start }}"
+            }
+          ]
+        }
+      },
+      "id": "a857c609-1d8f-42ed-973b-3e075bc0dd69",
+      "name": "Delete Lock",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1104,
+        0
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseOAuth2Api": {
+          "id": "5AxTE9iE8ME7iaxP",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c-4-0",
+              "name": "success",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "c-4-1",
+              "name": "message",
+              "value": "Appointment cancelled successfully",
+              "type": "string"
+            },
+            {
+              "id": "c-4-2",
+              "name": "cancelled_start",
+              "value": "={{ $('Check Appointment').first().json.start }}",
+              "type": "string"
+            },
+            {
+              "id": "c-4-3",
+              "name": "cancelled_end",
+              "value": "={{ $('Check Appointment').first().json.end }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d2ab6a26-95e4-448b-9fa0-0b847b1f541f",
+      "name": "Success",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1328,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c-5-0",
+              "name": "success",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "c-5-1",
+              "name": "reason",
+              "value": "={{ $json.reason }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "bbe2c248-0c4d-46fb-ba3d-ba6a51191d50",
+      "name": "Failure",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        880,
+        224
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Execute Workflow Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Event": {
+      "main": [
+        [
+          {
+            "node": "Check Appointment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Appointment": {
+      "main": [
+        [
+          {
+            "node": "Is Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Valid?": {
+      "main": [
+        [
+          {
+            "node": "Delete Calendar Event",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete Calendar Event": {
+      "main": [
+        [
+          {
+            "node": "Delete Lock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete Lock": {
+      "main": [
+        [
+          {
+            "node": "Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "8a999232-bce0-4580-8e30-aff9ed72e8f1",
+  "meta": {
+    "instanceId": "f535021acabf72717c4e89197a7c30f5ca08ba9be0130ae8eb3d64342fa0938e"
+  },
+  "nodeGroups": [],
+  "id": "h00cIcQtXPqeEKd8",
+  "tags": []
+}

@@ -1,0 +1,554 @@
+{
+  "name": "ClinicFlow - Safe Reschedule",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "event_id"
+            },
+            {
+              "name": "new_slot_start"
+            },
+            {
+              "name": "new_slot_end"
+            },
+            {
+              "name": "telegram_chat_id"
+            }
+          ]
+        }
+      },
+      "id": "f129c4b1-581b-4853-aed2-af1d7b62417d",
+      "name": "Execute Workflow Trigger",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "calendar": {
+          "__rl": true,
+          "value": "1956753277433b7ec958931f7f9fefb6bf6c953b89cbf19e1305779c20c0de3f@group.calendar.google.com",
+          "mode": "list",
+          "cachedResultName": "Dr. Ahmed – Clinic Appointments"
+        },
+        "eventId": "={{ $json.event_id }}",
+        "options": {}
+      },
+      "id": "63b3b1e2-25de-4a54-88dd-18271398ae60",
+      "name": "Get Event",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.4,
+      "position": [
+        224,
+        240
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "USClAUFIrnZ8Gpqu",
+          "name": "Google Calendar account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "r-1-0",
+              "name": "event_id",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "r-1-1",
+              "name": "patient_name",
+              "value": "={{ ($json.description || '').match(/Patient Name:\\s*(.+)/)?.[1]?.trim() || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "r-1-2",
+              "name": "telegram_chat_id",
+              "value": "={{ $('Execute Workflow Trigger').first().json.telegram_chat_id }}",
+              "type": "string"
+            },
+            {
+              "id": "r-1-3",
+              "name": "old_start",
+              "value": "={{ $json.start?.dateTime }}",
+              "type": "string"
+            },
+            {
+              "id": "r-1-4",
+              "name": "old_end",
+              "value": "={{ $json.end?.dateTime }}",
+              "type": "string"
+            },
+            {
+              "id": "r-1-5",
+              "name": "new_start",
+              "value": "={{ $('Execute Workflow Trigger').first().json.new_slot_start }}",
+              "type": "string"
+            },
+            {
+              "id": "r-1-6",
+              "name": "new_end",
+              "value": "={{ $('Execute Workflow Trigger').first().json.new_slot_end }}",
+              "type": "string"
+            },
+            {
+              "id": "r-1-7",
+              "name": "reason",
+              "value": "={{ (!$json.id || $json.status === 'cancelled') ? 'not_found' : (($json.description || '').match(/Telegram Chat ID:\\s*(-?\\d+)/)?.[1] !== String($('Execute Workflow Trigger').first().json.telegram_chat_id) ? 'not_owner' : (new Date($json.start.dateTime) < new Date() ? 'past_appointment' : (new Date($('Execute Workflow Trigger').first().json.new_slot_start) < new Date() ? 'new_slot_in_past' : (new Date($('Execute Workflow Trigger').first().json.new_slot_start).getTime() === new Date($json.start.dateTime).getTime() ? 'same_slot' : 'ok')))) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "df30e284-c3c2-4d08-bc0a-082c938c563a",
+      "name": "Check Appointment",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        448,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "if-1",
+              "leftValue": "={{ $json.reason }}",
+              "rightValue": "ok",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "1b9be444-7201-4f73-ae8c-69e1c7d93983",
+      "name": "Is Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        656,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "projectRef": "shbuhrwkltjkcrqhwxgh",
+        "tableId": "booking_locks",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "slot_start",
+              "fieldValue": "={{ $json.new_start }}"
+            },
+            {
+              "fieldId": "slot_end",
+              "fieldValue": "={{ $json.new_end }}"
+            },
+            {
+              "fieldId": "telegram_chat_id",
+              "fieldValue": "={{ $json.telegram_chat_id }}"
+            },
+            {
+              "fieldId": "patient_name",
+              "fieldValue": "={{ $json.patient_name }}"
+            },
+            {
+              "fieldId": "status",
+              "fieldValue": "BOOKED"
+            }
+          ]
+        }
+      },
+      "id": "2dbdc503-6b5f-4e65-b6eb-e052309701f0",
+      "name": "Create New Lock",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        880,
+        144
+      ],
+      "credentials": {
+        "supabaseOAuth2Api": {
+          "id": "5AxTE9iE8ME7iaxP",
+          "name": "Supabase account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "calendar": {
+          "__rl": true,
+          "value": "1956753277433b7ec958931f7f9fefb6bf6c953b89cbf19e1305779c20c0de3f@group.calendar.google.com",
+          "mode": "list",
+          "cachedResultName": "Dr. Ahmed – Clinic Appointments"
+        },
+        "eventId": "={{ $('Check Appointment').first().json.event_id }}",
+        "updateFields": {
+          "end": "={{ $('Check Appointment').first().json.new_end }}",
+          "start": "={{ $('Check Appointment').first().json.new_start }}"
+        }
+      },
+      "id": "542141b2-001e-4565-98f0-a02c55838b9f",
+      "name": "Update Calendar Event",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.4,
+      "position": [
+        1104,
+        48
+      ],
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "USClAUFIrnZ8Gpqu",
+          "name": "Google Calendar account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "operation": "delete",
+        "projectRef": "shbuhrwkltjkcrqhwxgh",
+        "tableId": "booking_locks",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "slot_start",
+              "condition": "eq",
+              "keyValue": "={{ $('Check Appointment').first().json.old_start }}"
+            }
+          ]
+        }
+      },
+      "id": "012b6592-c653-482a-8e14-40144b6f3315",
+      "name": "Delete Old Lock",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1328,
+        0
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseOAuth2Api": {
+          "id": "5AxTE9iE8ME7iaxP",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "r-5-0",
+              "name": "success",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "r-5-1",
+              "name": "message",
+              "value": "Appointment rescheduled successfully",
+              "type": "string"
+            },
+            {
+              "id": "r-5-2",
+              "name": "new_start",
+              "value": "={{ $('Check Appointment').first().json.new_start }}",
+              "type": "string"
+            },
+            {
+              "id": "r-5-3",
+              "name": "new_end",
+              "value": "={{ $('Check Appointment').first().json.new_end }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "32e95c45-d7e2-4b7b-88e7-a02254a9fbbf",
+      "name": "Success",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1536,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "operation": "delete",
+        "projectRef": "shbuhrwkltjkcrqhwxgh",
+        "tableId": "booking_locks",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "slot_start",
+              "condition": "eq",
+              "keyValue": "={{ $('Check Appointment').first().json.new_start }}"
+            }
+          ]
+        }
+      },
+      "id": "eebd6f93-e51f-435a-8b7f-408e172f43db",
+      "name": "Rollback New Lock",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1328,
+        176
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseOAuth2Api": {
+          "id": "5AxTE9iE8ME7iaxP",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "r-7-0",
+              "name": "success",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "r-7-1",
+              "name": "reason",
+              "value": "calendar_update_failed",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "8f710352-c1fb-49d2-8d79-287441f58194",
+      "name": "Calendar Failed",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1536,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "r-8-0",
+              "name": "success",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "r-8-1",
+              "name": "reason",
+              "value": "slot_taken",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "63a5b206-8e72-4fef-b8c7-8e36ffb27bd6",
+      "name": "Slot Taken",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1104,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "r-9-0",
+              "name": "success",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "r-9-1",
+              "name": "reason",
+              "value": "={{ $json.reason }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "828c9ab3-782a-4981-8071-1829e0b4c553",
+      "name": "Failure",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        880,
+        400
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Execute Workflow Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Event": {
+      "main": [
+        [
+          {
+            "node": "Check Appointment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Appointment": {
+      "main": [
+        [
+          {
+            "node": "Is Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Valid?": {
+      "main": [
+        [
+          {
+            "node": "Create New Lock",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create New Lock": {
+      "main": [
+        [
+          {
+            "node": "Update Calendar Event",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Slot Taken",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Calendar Event": {
+      "main": [
+        [
+          {
+            "node": "Delete Old Lock",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Rollback New Lock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete Old Lock": {
+      "main": [
+        [
+          {
+            "node": "Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rollback New Lock": {
+      "main": [
+        [
+          {
+            "node": "Calendar Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "c3ae98dd-2cd2-4397-90c8-c67c67d45176",
+  "meta": {
+    "instanceId": "f535021acabf72717c4e89197a7c30f5ca08ba9be0130ae8eb3d64342fa0938e"
+  },
+  "nodeGroups": [],
+  "id": "Wyx2RhXVVvJz2782",
+  "tags": []
+}
