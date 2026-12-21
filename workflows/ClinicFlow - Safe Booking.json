@@ -1,0 +1,366 @@
+{
+  "name": "ClinicFlow - Safe Booking",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "slot_start"
+            },
+            {
+              "name": "slot_end"
+            },
+            {
+              "name": "telegram_chat_id"
+            },
+            {
+              "name": "patient_name"
+            }
+          ]
+        }
+      },
+      "id": "c055762a-8fe7-4141-a639-df2372f30060",
+      "typeVersion": 1.1,
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "position": [
+        -112,
+        -32
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "projectRef": "shbuhrwkltjkcrqhwxgh",
+        "tableId": "booking_locks",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "slot_start",
+              "fieldValue": "={{ $json.slot_start }}"
+            },
+            {
+              "fieldId": "slot_end",
+              "fieldValue": "={{ $json.slot_end }}"
+            },
+            {
+              "fieldId": "telegram_chat_id",
+              "fieldValue": "={{ $json.telegram_chat_id }}"
+            },
+            {
+              "fieldId": "status",
+              "fieldValue": "PROCESSING"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        64,
+        -32
+      ],
+      "id": "2e6bed3e-0d92-4e29-8b62-54632a21e723",
+      "name": "Create a row",
+      "credentials": {
+        "supabaseOAuth2Api": {
+          "id": "5AxTE9iE8ME7iaxP",
+          "name": "Supabase account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "value": "1956753277433b7ec958931f7f9fefb6bf6c953b89cbf19e1305779c20c0de3f@group.calendar.google.com",
+          "mode": "list",
+          "cachedResultName": "Dr. Ahmed – Clinic Appointments"
+        },
+        "start": "={{ $('When Executed by Another Workflow').first().json.slot_start }}",
+        "end": "={{ $('When Executed by Another Workflow').first().json.slot_end }}",
+        "additionalFields": {
+          "description": "={{ 'Patient Name: ' + $('When Executed by Another Workflow').first().json.patient_name + '\\nTelegram Chat ID: ' + $('When Executed by Another Workflow').first().json.telegram_chat_id + '\\nDoctor: Dr. Ahmed' }}",
+          "summary": "={{ 'Appointment - ' + $('When Executed by Another Workflow').first().json.patient_name }}"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.4,
+      "position": [
+        304,
+        -144
+      ],
+      "id": "900f1878-23dd-4fc9-929b-4495d93ff1b3",
+      "name": "Create Booking Event",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "USClAUFIrnZ8Gpqu",
+          "name": "Google Calendar account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "operation": "update",
+        "projectRef": "shbuhrwkltjkcrqhwxgh",
+        "tableId": "booking_locks",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Create a row').first().json.id }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "status",
+              "fieldValue": "BOOKED"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        512,
+        -224
+      ],
+      "id": "b68a99af-14e4-49dd-ab5c-dbcaa232c08a",
+      "name": "Update a row",
+      "credentials": {
+        "supabaseOAuth2Api": {
+          "id": "5AxTE9iE8ME7iaxP",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "operation": "delete",
+        "projectRef": "shbuhrwkltjkcrqhwxgh",
+        "tableId": "booking_locks",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Create a row').first().json.id }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        528,
+        -48
+      ],
+      "id": "6e5e476f-cba1-4c74-9578-f0fec3ddcaa7",
+      "name": "Delete a row",
+      "credentials": {
+        "supabaseOAuth2Api": {
+          "id": "5AxTE9iE8ME7iaxP",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a828aee1-32ac-4396-94b9-8040839c7308",
+              "name": "success",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "b9c936c9-1dc1-4941-8798-ecd56028130c",
+              "name": "booking_status",
+              "value": "BOOKED",
+              "type": "string"
+            },
+            {
+              "id": "9fb497e3-6383-4048-8042-57f82b5c8881",
+              "name": "message",
+              "value": "Appointment booked successfully",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        736,
+        -224
+      ],
+      "id": "fe2a2ccf-1f00-47b0-805a-dc46e3070849",
+      "name": "Booking Success Response"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a828aee1-32ac-4396-94b9-8040839c7308",
+              "name": "success",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "b9c936c9-1dc1-4941-8798-ecd56028130c",
+              "name": "booking_status",
+              "value": "FAILED",
+              "type": "string"
+            },
+            {
+              "id": "9fb497e3-6383-4048-8042-57f82b5c8881",
+              "name": "message",
+              "value": "Booking could not be completed. Please try again",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        752,
+        -48
+      ],
+      "id": "38dfe575-ff09-490e-a0ef-b6223ac938f8",
+      "name": "Booking Failure Response"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a828aee1-32ac-4396-94b9-8040839c7308",
+              "name": "success",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "b9c936c9-1dc1-4941-8798-ecd56028130c",
+              "name": "booking_status",
+              "value": "UNAVAILABLE",
+              "type": "string"
+            },
+            {
+              "id": "9fb497e3-6383-4048-8042-57f82b5c8881",
+              "name": "message",
+              "value": "This slot could not be reserved. Please choose another available time",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        288,
+        48
+      ],
+      "id": "8121213b-f2bb-4538-86f4-d0b2fe1d1cf2",
+      "name": "Booking Failure Response1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Create a row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create a row": {
+      "main": [
+        [
+          {
+            "node": "Create Booking Event",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Booking Failure Response1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Booking Event": {
+      "main": [
+        [
+          {
+            "node": "Update a row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Delete a row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update a row": {
+      "main": [
+        [
+          {
+            "node": "Booking Success Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete a row": {
+      "main": [
+        [
+          {
+            "node": "Booking Failure Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "ec2b5918-33ba-4657-9c1a-97e72dd9b836",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "f535021acabf72717c4e89197a7c30f5ca08ba9be0130ae8eb3d64342fa0938e"
+  },
+  "nodeGroups": [],
+  "id": "NfaFDyAX8qnPxre3",
+  "tags": []
+}
